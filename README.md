@@ -33,14 +33,6 @@ This is a checklist, not a downloader — the app doesn't search the internet fo
 
 Click the **Aa** button in the player bar to open the lyrics panel. It looks up synced lyrics for the currently playing track via the [LRCLIB](https://lrclib.net) public API (a free, crowd-sourced lyrics database) and highlights the current line in time with playback, karaoke-style. Results are cached locally so the same track won't re-fetch on every play. If LRCLIB doesn't have a match, or only has plain (unsynced) text, that's what you'll see instead.
 
-## About Frank Ocean
-
-A timeline tab covering confirmed career milestones from the mid-2000s through 2026. Anything that's rumor or unverified fan speculation (there's a lot of it) is explicitly labeled "Unconfirmed" rather than presented as fact. This will be changed soon.
-
-## Discord Rich Presence
-
-Shows what you're listening to on your Discord profile ("Listening to Nights — by Frank Ocean — Blonde"), with a progress bar and pause state.
-
 ## Notes
 
 - Only `.flac` files are picked up; everything else in the folder is ignored.
