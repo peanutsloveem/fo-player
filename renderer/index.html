@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' file: data: https://fonts.googleapis.com https://fonts.gstatic.com; media-src 'self' file:; img-src 'self' data: file:; connect-src 'self' https://lrclib.net;">
+<title>Frank's Ocean</title>
+<link rel="icon" href="favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- First-run setup overlay -->
+  <div class="setup-overlay" id="setupOverlay">
+    <div class="setup-card">
+      <div class="setup-mark">◈</div>
+      <h1>Set up your library</h1>
+      <p>Point this at the folder on your drive that holds your FLAC files.
+         Subfolders are scanned automatically, and this only needs to happen once —
+         the app remembers it from here on.</p>
+      <button id="setupChooseBtn" class="setup-btn">Choose library folder</button>
+      <p class="setup-note">You can change this later from the sidebar.</p>
+    </div>
+  </div>
+
+  <div class="app">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">◈</span>
+        <span class="brand-text">FRANK'S OCEAN</span>
+      </div>
+
+      <nav class="main-nav">
+        <button class="nav-item active" data-view="library">Library</button>
+        <button class="nav-item" data-view="missing">Missing Tracks</button>
+      </nav>
+
+      <div class="lib-stats">
+        <div class="stat-row">
+          <span class="stat-label">Tracks</span>
+          <span class="stat-value" id="statTracks">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Albums</span>
+          <span class="stat-value" id="statAlbums">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Missing</span>
+          <span class="stat-value" id="statMissing">0</span>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="sidebar-footer">
+        <button id="rescanBtn" class="footer-link">Rescan library</button>
+        <button id="changeFolderBtn" class="footer-link">Change folder</button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+
+      <!-- Library view -->
+      <section class="view" id="view-library">
+        <div class="main-header">
+          <button id="libraryBackBtn" class="back-btn hidden">← Library</button>
+          <h1 id="viewTitle">Your Library</h1>
+          <div class="search-wrap">
+            <input id="searchInput" type="text" placeholder="Filter tracks, album, artist…" />
+          </div>
+        </div>
+
+        <!-- Browse mode: albums grid, favorites, singles -->
+        <div class="library-content" id="libraryBrowse">
+          <section class="browse-section">
+            <h2 class="browse-heading">Albums</h2>
+            <div class="albums-grid" id="albumsGrid"></div>
+          </section>
+          <section class="browse-section">
+            <h2 class="browse-heading">Favorites</h2>
+            <div class="mini-track-list" id="favoritesList"></div>
+          </section>
+          <section class="browse-section">
+            <h2 class="browse-heading">Moods</h2>
+            <p class="browse-subnote">A rough, subjective read on how Frank sounds like he's feeling on each track — not an official classification.</p>
+            <div class="mood-row">
+              <div class="mood-col">
+                <h3 class="mood-label">Sad</h3>
+                <div class="mini-track-list" id="moodSadList"></div>
+              </div>
+              <div class="mood-col">
+                <h3 class="mood-label">Happy</h3>
+                <div class="mini-track-list" id="moodHappyList"></div>
+              </div>
+            </div>
+          </section>
+          <section class="browse-section">
+            <h2 class="browse-heading">Singles</h2>
+            <div class="mini-track-list" id="singlesList"></div>
+          </section>
+          <div class="browse-empty hidden" id="browseEmpty">
+            <div class="empty-state-mark">◈</div>
+            <p>No FLAC files found yet in your library folder.</p>
+            <p class="empty-state-sub">Check the Missing Tracks tab to see what's expected, add files to your folder, then hit Rescan.</p>
+          </div>
+        </div>
+
+        <!-- Album detail mode -->
+        <div class="library-content hidden" id="libraryAlbumDetail">
+          <button id="albumBackBtn" class="back-btn">← Library</button>
+          <div class="album-detail-head">
+            <div class="album-detail-cover-wrap">
+              <img id="albumDetailCover" class="album-detail-cover" src="" alt="" />
+              <div class="album-detail-cover-placeholder" id="albumDetailCoverPlaceholder">◈</div>
+            </div>
+            <div class="album-detail-meta">
+              <div class="album-detail-name" id="albumDetailName"></div>
+              <div class="album-detail-release" id="albumDetailRelease"></div>
+            </div>
+          </div>
+          <table class="track-table">
+            <thead>
+              <tr>
+                <th class="col-idx">#</th>
+                <th class="col-title">Title</th>
+                <th class="col-dur">Time</th>
+                <th class="col-fav"></th>
+              </tr>
+            </thead>
+            <tbody id="albumDetailTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Flat / search / Favorites / Singles mode -->
+        <div class="library-content hidden" id="libraryFlat">
+          <table class="track-table">
+            <thead>
+              <tr>
+                <th class="col-idx">#</th>
+                <th class="col-title">Title</th>
+                <th class="col-album">Album</th>
+                <th class="col-dur">Time</th>
+                <th class="col-fav"></th>
+              </tr>
+            </thead>
+            <tbody id="trackTableBody"></tbody>
+          </table>
+          <div class="empty-state" id="emptyState">
+            <div class="empty-state-mark">◈</div>
+            <p>No matches.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Missing tracks view -->
+      <section class="view hidden" id="view-missing">
+        <div class="main-header">
+          <h1>Missing Tracks</h1>
+        </div>
+        <p class="missing-intro">
+          Checked against Frank Ocean's official discography. Anything listed below
+          wasn't matched to a file in your library folder. Source it yourself, drop it
+          into your library folder using the filename shown, then hit
+          <strong>Rescan library</strong> in the sidebar.
+        </p>
+        <div class="missing-list" id="missingList"></div>
+      </section>
+
+    </main>
+
+    <!-- Lyrics / Queue drawer -->
+    <aside class="lyrics-drawer" id="lyricsDrawer">
+      <div class="drawer-tabs">
+        <button class="drawer-tab active" id="drawerTabLyrics" data-tab="lyrics">Lyrics</button>
+        <button class="drawer-tab" id="drawerTabQueue" data-tab="queue">Queue</button>
+        <button id="drawerCloseBtn" class="lyrics-close">✕</button>
+      </div>
+      <div class="lyrics-panel">
+        <div class="lyrics-body" id="lyricsBody">
+          <div class="lyrics-empty">Play a track to see synced lyrics here, via LRCLIB.</div>
+        </div>
+        <button id="lyricsSyncBtn" class="lyrics-sync-btn">↓ Sync</button>
+      </div>
+      <div class="lyrics-body hidden" id="queueBody">
+        <div class="lyrics-empty">Nothing queued yet — play something to start a queue.</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Player console -->
+  <footer class="console">
+    <div class="console-left">
+      <div class="cover-wrap">
+        <img id="nowCover" class="now-cover" src="" alt="" />
+        <div class="now-cover-placeholder" id="nowCoverPlaceholder">◈</div>
+      </div>
+      <div class="now-info">
+        <div class="now-title" id="nowTitle">Nothing playing</div>
+        <div class="now-artist" id="nowArtist">—</div>
+      </div>
+    </div>
+
+    <div class="console-center">
+      <div class="vu-meter" id="vuMeter"></div>
+
+      <div class="transport">
+        <button class="tbtn" id="shuffleBtn" title="Shuffle (S)">⤨</button>
+        <button class="tbtn" id="prevBtn" title="Previous (Ctrl+Left)">◀◀</button>
+        <button class="tbtn tbtn-play" id="playBtn" title="Play/Pause (Space)">▶</button>
+        <button class="tbtn" id="nextBtn" title="Next (Ctrl+Right)">▶▶</button>
+        <button class="tbtn" id="repeatBtn" title="Repeat (R)">↻</button>
+      </div>
+
+      <div class="scrub-row">
+        <span class="time-label" id="curTime">0:00</span>
+        <input type="range" id="seekBar" class="seek-bar" min="0" max="1000" value="0" />
+        <span class="time-label" id="durTime">0:00</span>
+      </div>
+    </div>
+
+    <div class="console-right">
+      <button id="lyricsToggleBtn" class="lyrics-toggle" title="Toggle lyrics (L)">Aa</button>
+      <button id="queueToggleBtn" class="lyrics-toggle" title="Toggle queue">☰</button>
+      <button id="fsToggleBtn" class="lyrics-toggle" title="Fullscreen (F)">⤢</button>
+      <span class="vol-icon">◕</span>
+      <input type="range" id="volumeBar" class="volume-bar" min="0" max="100" value="80" />
+    </div>
+  </footer>
+
+  <audio id="audioEl"></audio>
+
+  <!-- Fullscreen Now Playing -->
+  <div class="fullscreen-overlay hidden" id="fullscreenOverlay">
+    <button id="fsCloseBtn" class="fs-close" title="Exit fullscreen (Esc)">✕</button>
+    <div class="fs-content">
+      <div class="fs-left">
+        <div class="fs-cover-wrap">
+          <img id="fsCover" class="fs-cover" src="" alt="" />
+          <div class="fs-cover-placeholder" id="fsCoverPlaceholder">◈</div>
+          <div class="fs-cover-controls">
+            <button class="fs-ctrl-btn" id="fsPrevBtn" title="Previous">◀◀</button>
+            <button class="fs-ctrl-btn fs-ctrl-play" id="fsPlayBtn" title="Play/Pause">▶</button>
+            <button class="fs-ctrl-btn" id="fsNextBtn" title="Next">▶▶</button>
+          </div>
+        </div>
+        <div class="fs-timestamp" id="fsTimestamp">0:00 / 0:00</div>
+        <div class="fs-title" id="fsTitle">Nothing playing</div>
+        <div class="fs-artist" id="fsArtist">—</div>
+      </div>
+      <div class="fs-right">
+        <div class="fs-lyrics-header">Lyrics</div>
+        <div class="lyrics-panel">
+          <div class="fs-lyrics-body" id="fsLyricsBody">
+            <div class="lyrics-empty">Play a track to see synced lyrics here, via LRCLIB.</div>
+          </div>
+          <button id="fsLyricsSyncBtn" class="lyrics-sync-btn">↓ Sync</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="zoom-indicator" id="zoomIndicator">100%</div>
+
+  <script src="discography.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

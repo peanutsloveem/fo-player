@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   chooseLibraryFolder: () => ipcRenderer.invoke('choose-library-folder'),
   rescanLibrary: () => ipcRenderer.invoke('rescan-library'),
   fetchLyrics: (trackInfo) => ipcRenderer.invoke('fetch-lyrics', trackInfo),
+  searchLyrics: (trackInfo) => ipcRenderer.invoke('search-lyrics', trackInfo),
   toggleNativeFullscreen: () => ipcRenderer.invoke('toggle-native-fullscreen'),
   isNativeFullscreen: () => ipcRenderer.invoke('is-native-fullscreen'),
   updateDiscordPresence: (info) => ipcRenderer.invoke('update-discord-presence', info),

@@ -7,7 +7,12 @@ const RPC = require('discord-rpc');
 
 let mainWindow;
 
-// ---------- Discord Rich Presence ----------
+// windows syste media transport control
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.local.foplayer');
+}
+
+// discord rich presence
 const DISCORD_CLIENT_ID = '1529186611114283038';
 
 let discordClient = null;
@@ -56,7 +61,7 @@ function setDiscordActivity(info) {
       details: info.title || 'Listening to Frank Ocean',
       state: info.stateLine || 'by Frank Ocean',
       largeImageKey: info.albumKey || 'app_icon',
-      largeImageText: info.album || 'Frank's Ocean',
+      largeImageText: info.album || "Frank's Ocean",
       instance: false,
     };
     discordClient.setActivity(activity).catch(() => {});
@@ -119,6 +124,7 @@ function createWindow() {
     minHeight: 620,
     backgroundColor: '#0c0a09',
     titleBarStyle: 'hiddenInset',
+    icon: path.join(__dirname, 'build', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -257,6 +263,35 @@ ipcMain.handle('rescan-library', async () => {
 
 // ---------- Lyrics (LRCLIB) ----------
 
+// ---------- LRCLIB request throttling ----------
+// LRCLIB is a small, free, community-run service — this keeps every outbound
+// request at least 500ms apart, app-wide, regardless of how many lyrics
+// lookups get queued up back-to-back (e.g. the title-variant retries for
+// Because the Internet tracks, or quickly skipping through several songs).
+// Requests are chained through a single promise so they're strictly
+// serialized rather than just individually delayed, which would still let
+// concurrent calls slip through close together.
+const LRCLIB_MIN_INTERVAL_MS = 500;
+const LRCLIB_USER_AGENT = "franks-ocean/1.0.0 (contact: peanutsloveem@proton.me)";
+let lrclibChain = Promise.resolve();
+let lastLrclibRequestTime = 0;
+
+function queuedLrclibFetch(url, options) {
+  const run = lrclibChain.then(async () => {
+    const wait = Math.max(0, LRCLIB_MIN_INTERVAL_MS - (Date.now() - lastLrclibRequestTime));
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    lastLrclibRequestTime = Date.now();
+    return fetch(url, options);
+  });
+  // Keep the queue moving even if this particular request errors out, so
+  // one failure doesn't jam up throttling for everything after it.
+  lrclibChain = run.then(
+    () => {},
+    () => {}
+  );
+  return run;
+}
+
 ipcMain.handle('fetch-lyrics', async (event, { artist, title, album, duration }) => {
   const cache = readLyricsCache();
   const cacheKey = `${artist}::${title}::${album}`.toLowerCase();
@@ -265,22 +300,35 @@ ipcMain.handle('fetch-lyrics', async (event, { artist, title, album, duration })
     return cache[cacheKey];
   }
 
+  const params = new URLSearchParams({
+    artist_name: artist || '',
+    track_name: title || '',
+  });
+  if (album) params.set('album_name', album);
+  if (duration) params.set('duration', Math.round(duration).toString());
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+
   try {
-    const params = new URLSearchParams({
-      artist_name: artist || '',
-      track_name: title || '',
+    const res = await queuedLrclibFetch(`https://lrclib.net/api/get?${params.toString()}`, {
+      headers: { 'User-Agent': LRCLIB_USER_AGENT },
+      signal: controller.signal,
     });
-    if (album) params.set('album_name', album);
-    if (duration) params.set('duration', Math.round(duration).toString());
+    clearTimeout(timeout);
 
-    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`, {
-      headers: { 'User-Agent': 'FO-Player (personal local music app)' },
-    });
-
-    if (!res.ok) {
+    if (res.status === 404) {
+      // Genuinely not in LRCLIB's database — safe to remember as "no lyrics".
       cache[cacheKey] = null;
       writeLyricsCache(cache);
       return null;
+    }
+
+    if (!res.ok) {
+      // Some other error (5xx, rate limiting, maintenance, etc.) — almost
+      // certainly transient. Deliberately NOT cached, so it's retried
+      // fresh next time instead of getting stuck as "no lyrics" forever.
+      return { unavailable: true };
     }
 
     const data = await res.json();
@@ -292,6 +340,64 @@ ipcMain.handle('fetch-lyrics', async (event, { artist, title, album, duration })
     writeLyricsCache(cache);
     return result;
   } catch (err) {
-    return null;
+    clearTimeout(timeout);
+    // Network error, timeout, DNS failure, LRCLIB fully unreachable, etc.
+    return { unavailable: true };
+  }
+});
+
+// LRCLIB's exact-match /api/get requires the track's duration to line up
+// closely, which can cause real misses for tracks that are genuinely in
+// their database — this uses their fuzzy /api/search instead (no duration
+// requirement), as a last resort after exact-match attempts come up empty.
+ipcMain.handle('search-lyrics', async (event, { artist, title, album }) => {
+  const cache = readLyricsCache();
+  const cacheKey = `search::${artist}::${title}::${album}`.toLowerCase();
+
+  if (cache[cacheKey] !== undefined) {
+    return cache[cacheKey];
+  }
+
+  const params = new URLSearchParams({ track_name: title || '' });
+  if (artist) params.set('artist_name', artist);
+  if (album) params.set('album_name', album);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const res = await queuedLrclibFetch(`https://lrclib.net/api/search?${params.toString()}`, {
+      headers: { 'User-Agent': LRCLIB_USER_AGENT },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      return { unavailable: true };
+    }
+
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) {
+      cache[cacheKey] = null;
+      writeLyricsCache(cache);
+      return null;
+    }
+
+    // Prefer whichever result actually has synced lyrics; fall back to the
+    // first with any plain lyrics at all.
+    const withSynced = data.find((r) => r.syncedLyrics);
+    const withPlain = data.find((r) => r.plainLyrics);
+    const best = withSynced || withPlain;
+
+    const result = best
+      ? { syncedLyrics: best.syncedLyrics || null, plainLyrics: best.plainLyrics || null }
+      : null;
+
+    cache[cacheKey] = result;
+    writeLyricsCache(cache);
+    return result;
+  } catch (err) {
+    clearTimeout(timeout);
+    return { unavailable: true };
   }
 });
