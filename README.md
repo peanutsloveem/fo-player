@@ -1,5 +1,7 @@
 # FO Player
 
+![v1.10](preview.png)
+
 A native Windows desktop app that turns a local folder of your own FLAC files into
 a proper music library — scans recursively, reads embedded tags and cover art,
 and plays everything with a console-style player bar (shuffle, repeat, seek, volume).
@@ -66,52 +68,6 @@ public API (a free, crowd-sourced lyrics database) and highlights the current
 line in time with playback, karaoke-style. Results are cached locally so the
 same track won't re-fetch on every play. If LRCLIB doesn't have a match, or
 only has plain (unsynced) text, that's what you'll see instead.
-
-## About Frank Ocean
-
-A timeline tab covering confirmed career milestones from the mid-2000s
-through 2026. Anything that's rumor or unverified fan speculation (there's a
-lot of it) is explicitly labeled "Unconfirmed" rather than presented as fact.
-
-
-
-## Discord Rich Presence
-
-Shows what you're listening to on your Discord profile ("Listening to Nights — by Frank Ocean — Blonde"), with a progress bar and pause state. This needs a one-time setup step since it requires your own free Discord Application:
-
-1. Go to https://discord.com/developers/applications and click **New Application**. Name it whatever you want (e.g. "FO Player").
-2. On the application's **General Information** page, copy the **Application ID**.
-3. Open `main.js` in the project folder, find this line near the top:
-   ```js
-   const DISCORD_CLIENT_ID = 'YOUR_DISCORD_CLIENT_ID_HERE';
-   ```
-   and replace the placeholder with the ID you copied.
-4. Restart the app (`npm start`, or relaunch the installed app). Make sure the actual Discord desktop app is running — presence won't show if Discord itself isn't open.
-
-Without this step, the app runs completely normally with presence simply turned off — nothing breaks if you skip it.
-
-
-
-## How it works
-
-- **main.js** — Electron's main process. Persists your chosen library folder
-  to a small config file, recursively walks it for `.flac` files, and reads
-  each file's tags (title/artist/album/track number/duration) and embedded
-  cover art using the `music-metadata` library. Also handles the LRCLIB
-  lyrics lookup, native window fullscreen (F11), and Discord Rich Presence
-  via the `discord-rpc` library.
-- **preload.js** — exposes a small, safe `window.api` bridge (config, folder
-  picker, rescanning, lyrics lookup, native fullscreen, Discord presence) to
-  the renderer, keeping Node access out of the UI itself.
-- **discography.js / timeline.js** (in `renderer/`) — static reference data:
-  Frank Ocean's official tracklists (for the Missing Tracks checklist) and a
-  career timeline (for the About tab). Plain data, no audio or lyrics text.
-- **renderer/** — the actual UI: sidebar with album navigation and view
-  switching, a searchable track table, a bottom "console" player bar with
-  transport controls, seek, volume, shuffle, repeat, and a slide-out lyrics
-  panel. Playback uses a plain HTML5 `<audio>` element pointed at `file://`
-  URLs — Chromium (which powers Electron) decodes FLAC natively, so no extra
-  codec setup is needed.
 
 ## Notes
 
